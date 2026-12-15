@@ -28,6 +28,39 @@ WLAN-Waage mit ESP8266 (ESP-12E) und HX711: Weboberfläche, LCD, MQTT und HTTP-A
 
 Kabelfarben: [AnschlussWaage.txt](AnschlussWaage.txt) und [AnschlussDisplay.txt](AnschlussDisplay.txt).
 
+## Platine
+
+![Bestückungsseite der Platine](docs/images/platine.png)
+
+Alles liegt in [hardware/](hardware/), erstellt mit [EasyEDA](https://easyeda.com/) (Standard Edition):
+
+| Datei | Inhalt |
+|---|---|
+| [Waage.json](hardware/Waage.json) | Schaltplan |
+| [PCB_Waage.json](hardware/PCB_Waage.json) | Platine |
+| [Gerber (zip)](hardware/Gerber_BoxElektronik-Waage-ESP8266-SMD_PCB_Waage_2026-12-15.zip) | Fertigungsdaten |
+| [PCB_PCB_Waage_2025-03-27.pdf](hardware/PCB_PCB_Waage_2025-03-27.pdf) | Ansicht der Platine |
+
+| Anzahl | Bauteil | Bezeichnung |
+|---|---|---|
+| 1 | ESP8266 ESP-12F (SMD) | ESP8266E12 |
+| 1 | HX711-Modul | auf H1 und SCALECON |
+| 1 | Spannungsregler LM1117T-3.3 (TO-220) | LM1117T-3 |
+| 1 | Elko 470 µF | C1 |
+| 3 | Widerstand 10 kΩ, 1/8 W | R1, R2, R3 |
+| 4 | Widerstand 1/4 W: 470 Ω, 1 kΩ, 2,2 kΩ, 10 kΩ | R3_470, R1_1K, R3_2K2, R2_10K |
+| 1 | Transistor 2N3904 (TO-92) | T1 |
+| 1 | LED 5 mm | LED-D7 |
+| 1 | Taster | RESET |
+| 2 | Stiftleiste 1x4, 2,54 mm | H1 (HX711), H2 (LCD) |
+| 3 | Buchsenleiste 1x6, 2,54 mm | PROG, SCALECON, SCALECON1 |
+| 1 | Schraubklemme 2-polig, 5 mm | P2 (Versorgung 5 V) |
+| 1 | Anschluss 2-polig | VALVE |
+
+**Ventil:** Der Anschluss VALVE ist nur ein Signalausgang: 5 V über 2,2 kΩ, vom Transistor nach GND geschaltet.
+Ein Ventil braucht dahinter ein Relaismodul oder eine Treiberstufe mit eigener Versorgung. Das Signal ist
+gegenüber GPIO 16 invertiert: GPIO 16 HIGH bedeutet Ausgang LOW.
+
 ## Bauen und Aufspielen
 
 Mit [PlatformIO](https://platformio.org/):

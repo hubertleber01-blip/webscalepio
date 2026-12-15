@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Einstellungen</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <form id="lock" class="page" hidden>
+      <h1>Code eingeben</h1>
+      <div class="field">
+        <label for="code">Zugangscode</label>
+        <input type="password" id="code" autocomplete="off">
+      </div>
+      <button class="btn wide" type="submit">Entsperren</button>
+      <p id="lockError" class="message is-error" role="alert"></p>
+    </form>
+    <main id="content" class="page" hidden>
+      <h1>Einstellungen</h1>
+      <form id="settings">
+        <div class="group">
+          <fieldset class="field">
+            <legend>Modus</legend>
+            <div class="segments">
+              <label><input type="radio" name="mode" value="normal"><span>Waage</span></label>
+              <label><input type="radio" name="mode" value="counting"><span>Zählen</span></label>
+              <label><input type="radio" name="mode" value="dosing"><span>Dosieren</span></label>
+              <label><input type="radio" name="mode" value="fabric"><span>Stoff</span></label>
+            </div>
+          </fieldset>
+          <div class="field">
+            <label for="unit">Einheit</label>
+            <select id="unit">
+              <option value="0.001">mg</option>
+              <option value="1">g</option>
+              <option value="1000">kg</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="commas">Nachkommastellen</label>
+            <select id="commas">
+              <option>0</option><option>1</option><option>2</option><option>3</option>
+            </select>
+          </div>
+          <label class="check field"><input type="checkbox" id="taraOnStart"> Beim Einschalten tarieren</label>
+          <label class="check"><input type="checkbox" id="lcdEnabled"> LCD-Anzeige einschalten</label>
+        </div>
+        <div class="group">
+          <div class="field">
+            <label for="tareValue">Tara in Gramm</label>
+            <input type="number" id="tareValue" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="referenceValue">Gewicht pro Stück in Gramm</label>
+            <input type="number" id="referenceValue" min="0" step="any" inputmode="decimal">
+          </div>
+        </div>
+        <div class="group">
+          <div class="field">
+            <label for="coreWeight">Wickelkern in Gramm</label>
+            <input type="number" id="coreWeight" min="0" step="any" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="gramsPerMeter">Stoffgewicht in Gramm pro Meter</label>
+            <input type="number" id="gramsPerMeter" min="0" step="any" inputmode="decimal">
+          </div>
+        </div>
+        <div class="group">
+          <div class="field">
+            <label for="doseOverrun">Nachlauf beim Dosieren in Gramm</label>
+            <input type="number" id="doseOverrun" min="0" step="any" inputmode="decimal">
+            <p class="hint">Das Ventil schließt um diesen Wert früher.</p>
+          </div>
+          <div class="field">
+            <label for="valveMs">Ventilschaltzeit in Millisekunden</label>
+            <input type="number" id="valveMs" min="0" max="5000" inputmode="numeric">
+            <p class="hint">Das Ventil schließt um Durchfluss mal Schaltzeit früher.</p>
+          </div>
+          <div class="field">
+            <label for="doseTimeout">Zeitlimit beim Dosieren in Sekunden</label>
+            <input type="number" id="doseTimeout" min="1" max="3600" inputmode="numeric">
+          </div>
+          <label class="check"><input type="checkbox" id="valveActiveHigh"> Ventil öffnet bei HIGH an GPIO16</label>
+        </div>
+        <button class="btn wide" type="submit" id="save">Einstellungen speichern</button>
+        <p id="message" class="message" role="status"></p>
+      </form>
+      <div class="group">
+        <h2>Konfiguration</h2>
+        <p class="hint">Lädt die gespeicherten Einstellungen samt Kalibrierung als config.json herunter. Die Datei enthält auch die WLAN-Passwörter im Klartext.</p>
+        <a class="btn secondary wide" href="/api/config.json" download>config.json herunterladen</a>
+      </div>
+      <div class="group">
+        <h2>Neustart</h2>
+        <p class="hint">Die Waage ist danach einige Sekunden nicht erreichbar.</p>
+        <button class="btn secondary wide" type="button" id="reboot">Waage neu starten</button>
+      </div>
+      <div class="group">
+        <h2>Werkseinstellungen</h2>
+        <p class="hint">Löscht Kalibrierung, MQTT und alle Einstellungen. Nur die WLAN-Zugangsdaten bleiben erhalten.</p>
+        <button class="btn secondary wide" type="button" id="factoryReset">Werkseinstellungen laden</button>
+      </div>
+    </main>
+    <script src="app.js"></script>
+    <script>
+      const UNIT_VALUES = { mg: '0.001', g: '1', kg: '1000' };
+      let doseTarget = 100;
+
+      async function load() {
+        try {
+          const config = await api('getconfig?item=scale');
+          const scale = await api('scale');
+          document.querySelector('[name=mode][value=' + config.modename + ']').checked = true;
+          $('unit').value = UNIT_VALUES[config.unitname];
+          $('commas').value = config.commas;
+          $('taraOnStart').checked = config.tareonstart === 1;
+          $('lcdEnabled').checked = config.lcd;
+          $('tareValue').value = scale.tare;
+          $('referenceValue').value = config.referenceweight;
+          $('doseOverrun').value = config.doseoverrun;
+          $('doseTimeout').value = config.dosetimeout;
+          $('valveMs').value = config.valvems;
+          $('valveActiveHigh').checked = config.valveactivehigh;
+          doseTarget = config.dosetarget;
+          $('coreWeight').value = config.coreweight;
+          $('gramsPerMeter').value = config.gpm;
+        } catch {
+          setMessage('Einstellungen konnten nicht geladen werden. Seite neu laden.', 'error');
+        }
+      }
+
+      requireCode(load);
+
+      $('settings').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        $('save').disabled = true;
+        const mode = document.querySelector('[name=mode]:checked').value;
+        const query = 'setconfig?var=Mode&mode=' + mode +
+          '&units=' + $('unit').value +
+          '&commas=' + $('commas').value +
+          '&taraonstart=' + $('taraOnStart').checked +
+          '&lcd=' + $('lcdEnabled').checked +
+          '&tare=' + Number($('tareValue').value) +
+          '&reference=' + Number($('referenceValue').value) +
+          '&coreweight=' + Number($('coreWeight').value) +
+          '&gpm=' + Number($('gramsPerMeter').value) +
+          '&dosetarget=' + doseTarget +
+          '&doseoverrun=' + Number($('doseOverrun').value) +
+          '&dosetimeout=' + Number($('doseTimeout').value) +
+          '&valvems=' + Number($('valveMs').value) +
+          '&valveactivehigh=' + $('valveActiveHigh').checked;
+        try {
+          const result = await api(query);
+          if (result.Result !== 1) throw new Error('rejected');
+          setMessage('Einstellungen gespeichert.', 'ok');
+        } catch (error) {
+          setMessage(error.message === 'rejected'
+            ? 'Die Waage hat die Werte abgelehnt. Bitte Stoffgewicht und die Dosierwerte prüfen.'
+            : 'Keine Antwort von der Waage. Bitte erneut speichern.', 'error');
+        }
+        $('save').disabled = false;
+      });
+
+      $('factoryReset').addEventListener('click', async () => {
+        if (!confirm('Kalibrierung und alle Einstellungen löschen? Die Waage muss danach neu kalibriert werden.')) return;
+        $('factoryReset').disabled = true;
+        try {
+          const result = await api('factoryreset?confirm=yes', 15000);
+          if (result.Result !== 1) throw new Error();
+          setMessage('Werkseinstellungen geladen. Die Waage startet neu.', 'ok');
+        } catch {
+          setMessage('Werkseinstellungen wurden nicht bestätigt. Bitte Seite neu laden und prüfen.', 'error');
+          $('factoryReset').disabled = false;
+        }
+      });
+
+      $('reboot').addEventListener('click', async () => {
+        $('reboot').disabled = true;
+        await api('reboot').catch(() => {});
+        setMessage('Die Waage startet neu.', 'ok');
+      });
+    </script>
+  </body>
+</html>

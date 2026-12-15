@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backoffice mit Waage</title>
+<style>
+html, body { height: 100%; margin: 0; font-family: sans-serif; }
+iframe { display: block; width: 100%; height: 100%; border: 0; }
+form { max-width: 420px; margin: 15vh auto; padding: 16px; }
+input { box-sizing: border-box; width: 100%; padding: 10px; font-size: 16px; }
+button { margin-top: 12px; padding: 10px 16px; font-size: 16px; }
+</style>
+</head>
+<body>
+<form id="form" hidden>
+  <p>Adresse der Backoffice-Anwendung:</p>
+  <input id="adresse" type="url" required placeholder="https://..." autocapitalize="off">
+  <button>Öffnen</button>
+</form>
+<script>
+// Eine https-Seite darf diese Waage auf iPads nicht direkt abfragen. Deshalb ist diese Seite der Rahmen:
+// Sie liest die Waage und reicht die Werte per postMessage an die eingebettete Anwendung weiter.
+const SCHLUESSEL = 'backoffice-adresse';
+// Im Rahmen sperren Browser den Speicher oft, diese Seite ist die Hauptseite und darf ihn nutzen: Das Token der Anmeldung liegt hier.
+const SITZUNG = 'backoffice-sitzung';
+const sitzung = {
+  lies() { try { return localStorage.getItem(SITZUNG); } catch { return null; } },
+  schreib(wert) { try { if (wert) localStorage.setItem(SITZUNG, wert); else localStorage.removeItem(SITZUNG); } catch {} },
+};
+const speicher = {
+  lies() { try { return localStorage.getItem(SCHLUESSEL); } catch { return null; } },
+  schreib(wert) { try { localStorage.setItem(SCHLUESSEL, wert); } catch {} },
+};
+
+function gueltig(adresse) {
+  try {
+    const url = new URL(adresse);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null;
+  } catch { return null; }
+}
+
+function starte(url) {
+  const rahmen = document.createElement('iframe');
+  rahmen.src = url.href;
+  rahmen.title = 'Backoffice';
+  document.body.append(rahmen);
+  const melde = (nachricht) => rahmen.contentWindow && rahmen.contentWindow.postMessage(nachricht, url.origin);
+
+  addEventListener('message', (e) => {
+    if (e.source !== rahmen.contentWindow || e.origin !== url.origin) return;
+    if (e.data && e.data.typ === 'waage-tara') fetch('/api/doTare').catch(() => {});
+    if (e.data && e.data.typ === 'sitzung-frage') melde({ typ: 'sitzung', token: sitzung.lies() });
+    if (e.data && e.data.typ === 'sitzung-merken') sitzung.schreib(e.data.token);
+  });
+
+  // Die Waage bedient nur einen Client: nacheinander fragen, mit Pause.
+  async function lies() {
+    if (!document.hidden) {
+      try {
+        const antwort = await fetch('/api/scale', { signal: AbortSignal.timeout(6000) });
+        melde({ typ: 'waage', wert: await antwort.json() });
+      } catch {
+        melde({ typ: 'waage', fehler: 'Die Waage antwortet nicht.' });
+      }
+    }
+    setTimeout(lies, 400);
+  }
+  lies();
+}
+
+const parameter = gueltig(new URLSearchParams(location.search).get('app') || '');
+const gemerkt = gueltig(speicher.lies() || '');
+if (parameter) speicher.schreib(parameter.href);
+if (parameter || gemerkt) {
+  starte(parameter || gemerkt);
+} else {
+  const form = document.getElementById('form');
+  form.hidden = false;
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const url = gueltig(document.getElementById('adresse').value.trim());
+    if (!url) return;
+    speicher.schreib(url.href);
+    form.hidden = true;
+    starte(url);
+  });
+}
+</script>
+</body>
+</html>

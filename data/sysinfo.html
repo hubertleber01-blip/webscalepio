@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Systeminformation</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <main class="page">
+      <h1>Systeminformation</h1>
+      <p class="hint">Aktualisierung alle 10 Sekunden.</p>
+      <p id="message" class="message" role="status"></p>
+      <div id="sysinfo"></div>
+    </main>
+    <script src="app.js"></script>
+    <script>
+      const LABELS = {
+        'Software Ver': 'Firmware', BuildDate: 'Erstellt', Platform: 'Plattform', 'Core Ver': 'Arduino-Core', 'SDK Ver': 'SDK',
+        ChipID: 'Chip-ID', FlashChipID: 'Flash-ID', FlashChipSize: 'Flash', FlashChipRealSize: 'Flash (real)',
+        FlashChipSpeed: 'Flash-Takt', FlashMode: 'Flash-Modus', CpuFreqMHz: 'CPU', FreeHeap: 'Freier Heap', MinFreeHeap: 'Freier Heap (Minimum)',
+        IramFreeHeap: 'Zweiter Heap (IRAM)',
+        MaxFreeBlockSize: 'Größter Block', HeapFragmentation: 'Fragmentierung', SketchSize: 'Programm',
+        FreeSketchSpace: 'Frei für Update', ResetReason: 'Letzter Neustart', ResetInfo: 'Neustart-Info',
+        TotalBytes: 'Größe', UsedBytes: 'Belegt', BlockSize: 'Blockgröße', PageSize: 'Seitengröße', Error: 'Fehler',
+        Hostname: 'Name', AccessPoint: 'Eigenes Netz', SSID: 'WLAN', BSSID: 'Access Point', RSSI: 'Signal', Channel: 'Kanal',
+        IP: 'IP-Adresse', Gateway: 'Gateway', Subnet: 'Netzmaske', DNS: 'DNS', MAC: 'MAC', PhyMode: 'Funkmodus',
+        Function: 'Betriebsart', LoadCell: 'Wägezelle erkannt', CalibrationFactor: 'Kalibrierfaktor', Offset: 'Nullpunkt',
+        Lcd: 'LCD-Anzeige', Server: 'Server', Port: 'Port', Topic: 'Topic', Connected: 'Verbunden', FirmwareURL: 'Firmware',
+        Uptime: 'Laufzeit', Time: 'Uhrzeit',
+      };
+      const GROUPS = { Hardware: 'Gerät', FileSystem: 'Dateisystem (LittleFS)', Network: 'Netzwerk', Funktion: 'Waage' };
+      const MODES = { normal: 'Waage', counting: 'Zählen', dosing: 'Dosieren', fabric: 'Stoffballen' };
+      const BYTE_KEYS = ['FlashChipSize', 'FlashChipRealSize', 'FreeHeap', 'MinFreeHeap', 'IramFreeHeap', 'MaxFreeBlockSize', 'SketchSize', 'FreeSketchSpace',
+        'TotalBytes', 'UsedBytes', 'BlockSize', 'PageSize'];
+
+      const number = (value) => value.toLocaleString('de-DE', { maximumFractionDigits: 1 });
+
+      function formatBytes(value) {
+        if (value >= 1048576) return number(value / 1048576) + ' MB';
+        return value >= 1024 ? number(value / 1024) + ' KB' : value + ' B';
+      }
+
+      function formatValue(key, value) {
+        if (typeof value === 'boolean') return value ? 'ja' : 'nein';
+        if (value === null || value === '') return '–';
+        if (BYTE_KEYS.includes(key)) return formatBytes(value);
+        if (key === 'FlashChipSpeed') return value / 1e6 + ' MHz';
+        if (key === 'CpuFreqMHz') return value + ' MHz';
+        if (key === 'HeapFragmentation') return value + ' %';
+        if (key === 'RSSI') return value + ' dBm';
+        if (key === 'FlashMode') return ['QIO', 'QOUT', 'DIO', 'DOUT'][value] ?? String(value);
+        if (key === 'PhyMode') return { 1: '802.11b', 2: '802.11g', 3: '802.11n' }[value] ?? String(value);
+        if (key === 'Function') return MODES[value] ?? value;
+        return String(value);
+      }
+
+      function renderGroup(title, values) {
+        const group = document.createElement('section');
+        const heading = document.createElement('h2');
+        const list = document.createElement('dl');
+        group.className = 'group';
+        heading.textContent = title;
+        list.className = 'facts';
+        for (const [key, value] of Object.entries(values)) {
+          const name = document.createElement('dt');
+          const content = document.createElement('dd');
+          name.textContent = LABELS[key] ?? key;
+          content.textContent = formatValue(key, value);
+          list.append(name, content);
+        }
+        group.append(heading, list);
+        return group;
+      }
+
+      async function refresh() {
+        try {
+          const { Uptime, UptimeS, Time, ...groups } = await api('sysinfo');
+          $('sysinfo').replaceChildren(
+            ...Object.entries(groups).map(([key, values]) => renderGroup(GROUPS[key] ?? key, values)),
+            renderGroup('Laufzeit und Zeit', { Uptime, Time }));
+          setMessage('');
+        } catch {
+          setMessage('Keine Verbindung zur Waage.', 'error');
+        }
+        setTimeout(refresh, 10000);
+      }
+      refresh();
+    </script>
+  </body>
+</html>

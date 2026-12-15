@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kalibrieren</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <form id="lock" class="page" hidden>
+      <h1>Code eingeben</h1>
+      <div class="field">
+        <label for="code">Zugangscode</label>
+        <input type="password" id="code" autocomplete="off">
+      </div>
+      <button class="btn wide" type="submit">Entsperren</button>
+      <p id="lockError" class="message is-error" role="alert"></p>
+    </form>
+    <div id="content" hidden>
+      <section id="reading" class="reading is-compact">
+        <div class="reading-inner">
+          <div class="reading-value"><span id="value">--</span><small id="unit"></small></div>
+          <div class="reading-meta"><span id="stateText" role="img">Verbinde ...</span></div>
+        </div>
+      </section>
+      <main class="page">
+        <h1>Waage kalibrieren</h1>
+        <ol class="steps">
+          <li class="step is-active" id="step1">
+            <span class="step-number">1</span>
+            <div class="step-body">
+              <h2>Nullpunkt</h2>
+              <p>Waage leer räumen und warten, bis das Kästchen oben grün ist.</p>
+              <button class="btn wide" type="button" id="confirmZero">Nullpunkt bestätigen</button>
+            </div>
+          </li>
+          <li class="step" id="step2">
+            <span class="step-number">2</span>
+            <div class="step-body">
+              <h2>Referenzgewicht</h2>
+              <p>Bekanntes Gewicht auflegen und den genauen Wert eintragen.</p>
+              <div class="field">
+                <label for="grams">Referenzgewicht in Gramm</label>
+                <input type="number" id="grams" min="0" step="any" inputmode="decimal" value="500">
+              </div>
+              <button class="btn wide" type="button" id="confirmWeight">Referenzgewicht bestätigen</button>
+            </div>
+          </li>
+          <li class="step" id="step3">
+            <span class="step-number">3</span>
+            <div class="step-body">
+              <h2>Ergebnis prüfen</h2>
+              <p>Die Anzeige oben sollte jetzt das Referenzgewicht zeigen.</p>
+              <div class="actions">
+                <a class="btn wide" href="index.html">Fertig</a>
+                <button class="btn secondary wide" type="button" id="restart">Neu kalibrieren</button>
+              </div>
+            </div>
+          </li>
+        </ol>
+        <p id="message" class="message" role="status"></p>
+      </main>
+    </div>
+    <script src="app.js"></script>
+    <script>
+      let pause = () => {};
+      function goToStep(number) {
+        [1, 2, 3].forEach((step) => {
+          $('step' + step).classList.toggle('is-active', step === number);
+          $('step' + step).classList.toggle('is-done', step < number);
+        });
+      }
+
+      async function calibrate(button, path, nextStep, doneText) {
+        button.disabled = true;
+        pause(true);
+        setMessage('Misst, bitte die Waage nicht berühren ...');
+        try {
+          const result = await api('calibrate?' + path, 15000);
+          if (result.Result !== 1) {
+            setMessage(result.error || 'Die Waage hat den Schritt abgelehnt.', 'error');
+          } else {
+            setMessage(doneText, 'ok');
+            goToStep(nextStep);
+          }
+        } catch {
+          setMessage('Keine Antwort von der Waage. Bitte den Schritt wiederholen.', 'error');
+        }
+        pause(false);
+        button.disabled = false;
+      }
+
+      requireCode(() => {
+        pause = startPolling((data) => {
+          $('value').textContent = formatWeight(data.net, 'g', 2);
+          $('unit').textContent = 'g';
+        });
+      });
+
+      $('confirmZero').addEventListener('click', (event) => {
+        calibrate(event.target, 'step=zero', 2, 'Nullpunkt gesetzt.');
+      });
+      $('confirmWeight').addEventListener('click', (event) => {
+        const grams = Number($('grams').value);
+        if (!(grams > 0)) {
+          setMessage('Bitte ein Referenzgewicht größer als 0 eintragen.', 'error');
+          return;
+        }
+        calibrate(event.target, 'step=weight&grams=' + grams, 3, 'Kalibrierung gespeichert.');
+      });
+      $('restart').addEventListener('click', () => {
+        setMessage('');
+        goToStep(1);
+      });
+    </script>
+  </body>
+</html>

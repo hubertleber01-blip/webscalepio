@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Waage</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <section id="reading" class="reading" aria-live="off">
+      <div class="reading-inner">
+        <div class="reading-value"><span id="value">--</span><small id="unit"></small></div>
+        <div class="reading-meta">
+          <span id="stateText" role="img">Verbinde ...</span>
+          <span id="secondary"></span>
+        </div>
+      </div>
+    </section>
+    <main class="page">
+      <div class="actions">
+        <button class="btn wide" type="button" id="tare">Tarieren</button>
+      </div>
+      <p id="message" class="message" role="status"></p>
+      <section id="counting" class="group" hidden>
+        <h2>Referenz aus aufgelegten Stück</h2>
+        <p class="hint">Stück auflegen, dann die Anzahl wählen.</p>
+        <div class="pieces">
+          <button class="btn secondary" type="button" data-pieces="1">1</button>
+          <button class="btn secondary" type="button" data-pieces="2">2</button>
+          <button class="btn secondary" type="button" data-pieces="5">5</button>
+          <button class="btn secondary" type="button" data-pieces="10">10</button>
+        </div>
+      </section>
+      <p class="hint" id="details"></p>
+      <section id="dosing" class="group" hidden>
+        <h2>Dosieren</h2>
+        <p id="valveState" class="valve-state">Ventil geschlossen</p>
+        <div class="field">
+          <label for="doseTarget">Sollmenge in Gramm</label>
+          <input type="number" id="doseTarget" min="0" step="any" inputmode="decimal">
+        </div>
+        <div class="actions">
+          <button class="btn wide" type="button" id="doseStart">Dosierung starten</button>
+          <button class="btn danger wide" type="button" id="doseStop" hidden>Dosierung stoppen</button>
+        </div>
+        <p class="hint" id="doseState"></p>
+      </section>
+      <section id="fabric" class="group" hidden>
+        <h2>Wickelkern</h2>
+        <p class="hint">Leeren Ballen auflegen, warten bis das Kästchen grün ist, dann übernehmen.</p>
+        <button class="btn secondary wide" type="button" id="emptyBale">Leerer Ballen</button>
+      </section>
+    </main>
+    <script src="app.js"></script>
+    <script>
+      const DOSE_TEXT = {
+        idle: 'Bereit.',
+        running: 'Dosiert.',
+        settling: 'Gewicht beruhigt sich.',
+        done: 'Fertig.',
+        stopped: 'Gestoppt.',
+        error: 'Abgebrochen',
+      };
+
+      const pause = startPolling((data) => {
+        const counting = data.mode === 1;
+        const fabric = data.mode === 3;
+        const dosing = data.mode === 2;
+        const doseActive = data.dosestate === 'running' || data.dosestate === 'settling';
+        const weight = formatWeight(data.net, data.displayunit, data.decimals) + ' ' + data.displayunit;
+        $('counting').hidden = !counting;
+        $('fabric').hidden = !fabric;
+        $('dosing').hidden = !dosing;
+        $('doseStart').hidden = doseActive;
+        $('doseStop').hidden = !doseActive;
+        if (dosing) {
+          $('doseTarget').disabled = doseActive;
+          if (document.activeElement !== $('doseTarget') && !savingTarget) $('doseTarget').value = data.dosetarget;
+          $('valveState').textContent = data.valve ? 'Ventil offen' : 'Ventil geschlossen';
+          $('valveState').classList.toggle('is-open', data.valve);
+          const rate = data.dosestate === 'running' ? ' ' + formatWeight(data.doserate, 'g', 1) + ' g/s' : '';
+          $('doseState').textContent = DOSE_TEXT[data.dosestate] + rate + (data.doseerror ? ': ' + data.doseerror : '');
+        }
+        if (dosing && data.dosestate !== 'idle') {
+          $('value').textContent = formatWeight(data.dosed, 'g', data.decimals);
+          $('unit').textContent = 'g';
+          $('secondary').textContent = 'Soll ' + formatWeight(data.dosetarget, 'g', data.decimals) + ' g';
+        } else if (fabric) {
+          $('value').textContent = data.meters.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+          $('unit').textContent = 'm';
+          $('secondary').textContent = 'Gewicht ' + formatWeight(data.net, 'kg', data.decimals) + ' kg';
+        } else if (counting) {
+          $('value').textContent = data.count.toLocaleString('de-DE');
+          $('unit').textContent = 'Stk';
+          $('secondary').textContent = weight;
+        } else {
+          const format = (grams) => formatWeight(grams, data.displayunit, data.decimals) + ' ' + data.displayunit;
+          $('value').textContent = formatWeight(data.net, data.displayunit, data.decimals);
+          $('unit').textContent = data.displayunit + ' netto';
+          $('secondary').textContent = 'Brutto ' + format(data.weight);
+        }
+        const parts = [];
+        if (data.tare !== 0) parts.push('Tara ' + formatWeight(data.tare, data.displayunit, data.decimals) + ' ' + data.displayunit);
+        if (counting) parts.push('Referenz ' + formatWeight(data.referenceWeight, 'g', 2) + ' g pro Stück');
+        if (fabric) parts.push('Kern ' + formatWeight(data.coreweight, 'g', 0) + ' g', 'Stoff ' + formatWeight(data.gpm, 'g', 0) + ' g/m');
+        $('details').textContent = parts.join(', ');
+      });
+
+      async function run(button, path, doneText, failText = 'Die Waage hat nicht bestätigt. Bitte erneut versuchen.') {
+        button.disabled = true;
+        pause(true);
+        setMessage('');
+        try {
+          const result = await api(path, 10000);
+          if (result.Result !== 1) throw new Error();
+          setMessage(doneText, 'ok');
+        } catch {
+          setMessage(failText, 'error');
+        }
+        pause(false);
+        button.disabled = false;
+      }
+
+      $('tare').addEventListener('click', (event) => run(event.target, 'doTare', 'Tariert.'));
+      let savingTarget = null;
+
+      async function saveTarget() {
+        const target = Number($('doseTarget').value);
+        if (!(target > 0)) {
+          setMessage('Bitte eine Sollmenge größer als 0 eintragen.', 'error');
+          return false;
+        }
+        pause(true);
+        try {
+          const result = await api('setconfig?var=Dosing&dosetarget=' + target);
+          if (result.Result !== 1) throw new Error();
+          setMessage('Sollmenge gesetzt.', 'ok');
+          return true;
+        } catch {
+          setMessage('Sollmenge nicht gespeichert. Sie muss größer als der Nachlauf sein.', 'error');
+          return false;
+        } finally {
+          pause(false);
+        }
+      }
+
+      $('doseTarget').addEventListener('change', () => {
+        savingTarget = saveTarget().finally(() => { savingTarget = null; });
+      });
+
+      $('doseStart').addEventListener('click', async (event) => {
+        const button = event.target;
+        button.disabled = true;
+        // Der Klick verlaesst das Feld: erst speichern, nie zwei Anfragen gleichzeitig
+        if (savingTarget && !(await savingTarget)) {
+          button.disabled = false;
+          return;
+        }
+        pause(true);
+        setMessage('');
+        try {
+          const result = await api('dosing?action=start');
+          if (result.Result !== 1) setMessage(result.error || 'Die Waage hat den Start abgelehnt.', 'error');
+        } catch {
+          setMessage('Keine Antwort von der Waage. Prüfe den Zustand, bevor du erneut startest.', 'error');
+        }
+        pause(false);
+        button.disabled = false;
+      });
+
+      // Ohne Pause: Stoppen muss immer sofort rausgehen
+      $('doseStop').addEventListener('click', async () => {
+        try {
+          await api('dosing?action=stop');
+          setMessage('Dosierung gestoppt.', 'ok');
+        } catch {
+          setMessage('Stopp nicht bestätigt. Bitte erneut drücken oder die Waage ausschalten.', 'error');
+        }
+      });
+
+      $('emptyBale').addEventListener('click', (event) => {
+        run(event.target, 'setconfig?var=CoreFromScale', 'Kerngewicht übernommen.', 'Nicht übernommen. Leeren Ballen auflegen und warten, bis das Kästchen grün ist.');
+      });
+      document.querySelectorAll('[data-pieces]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const pieces = button.dataset.pieces;
+          run(button, 'setconfig?var=ReferenceFromCount&pieces=' + pieces, 'Referenz aus ' + pieces + ' Stück gesetzt.');
+        });
+      });
+    </script>
+  </body>
+</html>

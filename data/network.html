@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Netzwerk</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <form id="lock" class="page" hidden>
+      <h1>Code eingeben</h1>
+      <div class="field">
+        <label for="code">Zugangscode</label>
+        <input type="password" id="code" autocomplete="off">
+      </div>
+      <button class="btn wide" type="submit">Entsperren</button>
+      <p id="lockError" class="message is-error" role="alert"></p>
+    </form>
+    <main id="content" class="page" hidden>
+      <h1>Netzwerk</h1>
+      <form id="wifi" class="group">
+        <p class="hint">Die Waage probiert die Netze beim Start der Reihe nach, WLAN 1 zuerst.</p>
+        <div id="networks"></div>
+        <button class="btn secondary wide field" type="button" id="add">Weiteres WLAN hinzufügen</button>
+        <label class="check field"><input type="checkbox" id="showPwd"> Passwörter anzeigen</label>
+        <button class="btn wide" type="submit" id="save" disabled>Speichern und neu starten</button>
+        <p id="message" class="message" role="status"></p>
+      </form>
+      <form id="mqttForm" class="group">
+        <h2>MQTT</h2>
+        <p class="hint">Server leer lassen, um MQTT abzuschalten.</p>
+        <div class="field">
+          <label for="mqttServer">Server</label>
+          <input type="text" id="mqttServer" maxlength="63" autocapitalize="off" autocorrect="off">
+        </div>
+        <div class="field">
+          <label for="mqttPort">Port</label>
+          <input type="number" id="mqttPort" min="1" max="65535" required>
+        </div>
+        <div class="field">
+          <label for="mqttTopic">Topic</label>
+          <input type="text" id="mqttTopic" maxlength="29" autocapitalize="off" autocorrect="off" required>
+        </div>
+        <div class="field">
+          <label for="mqttClient">Client-ID</label>
+          <input type="text" id="mqttClient" maxlength="24" autocapitalize="off" autocorrect="off" required>
+        </div>
+        <button class="btn wide" type="submit" id="saveMqtt">MQTT speichern</button>
+        <p id="mqttMessage" class="message" role="status"></p>
+      </form>
+      <div class="group">
+        <h2>Verbindung</h2>
+        <dl class="facts">
+          <dt>WLAN</dt><dd id="connected">-</dd>
+          <dt>IP-Adresse</dt><dd id="ip">-</dd>
+          <dt>Name</dt><dd><a id="hostname">-</a></dd>
+          <dt>Signal</dt><dd id="rssi">-</dd>
+          <dt>MQTT</dt><dd id="mqtt">-</dd>
+          <dt>Firmware</dt><dd id="version">-</dd>
+          <dt>MAC</dt><dd id="mac">-</dd>
+        </dl>
+        <p class="actions"><a class="btn secondary wide" href="sysinfo.html">Systeminformation</a></p>
+      </div>
+    </main>
+    <template id="rowTemplate">
+      <fieldset class="network">
+        <legend></legend>
+        <div class="field">
+          <label>WLAN-Name <input type="text" class="ssid" maxlength="32" autocapitalize="off" autocorrect="off" required></label>
+        </div>
+        <div class="field">
+          <label>Passwort <input type="password" class="pwd" maxlength="63" autocomplete="off" autocapitalize="off" autocorrect="off"></label>
+        </div>
+        <div class="row-actions">
+          <button class="btn secondary up" type="button" aria-label="Nach oben">&uarr;</button>
+          <button class="btn secondary down" type="button" aria-label="Nach unten">&darr;</button>
+          <button class="btn secondary remove" type="button">Entfernen</button>
+        </div>
+      </fieldset>
+    </template>
+    <script src="app.js"></script>
+    <script>
+      let maxNetworks = 5;
+
+      const addNetwork = (ssid, old) => {
+        const row = $('rowTemplate').content.firstElementChild.cloneNode(true);
+        row.dataset.old = old;
+        row.querySelector('.ssid').value = ssid;
+        row.querySelector('.pwd').placeholder = old === '' ? 'Leer lassen = offenes WLAN' : 'Leer lassen = unverändert';
+        row.querySelector('.up').onclick = () => { row.previousElementSibling.before(row); updateRows(); };
+        row.querySelector('.down').onclick = () => { row.nextElementSibling.after(row); updateRows(); };
+        row.querySelector('.remove').onclick = () => { row.remove(); updateRows(); };
+        $('networks').append(row);
+        updateRows();
+      };
+
+      const updateRows = () => {
+        const rows = [...$('networks').children];
+        rows.forEach((row, i) => {
+          row.querySelector('legend').textContent = 'WLAN ' + (i + 1);
+          row.querySelector('.up').disabled = i === 0;
+          row.querySelector('.down').disabled = i === rows.length - 1;
+          row.querySelector('.row-actions').hidden = rows.length === 1;
+          row.querySelector('.pwd').type = $('showPwd').checked ? 'text' : 'password';
+        });
+        $('add').hidden = rows.length >= maxNetworks;
+      };
+
+      const networkQuery = () => {
+        const rows = [...$('networks').children];
+        return 'setconfig?var=WLAN&count=' + rows.length + rows.map((row, i) =>
+          '&ssid' + i + '=' + encodeURIComponent(row.querySelector('.ssid').value) +
+          '&pwd' + i + '=' + encodeURIComponent(row.querySelector('.pwd').value) +
+          '&old' + i + '=' + row.dataset.old).join('');
+      };
+
+      $('add').onclick = () => addNetwork('', '');
+      $('showPwd').onchange = updateRows;
+
+      requireCode(async () => {
+        try {
+          const wifi = await api('wifi');
+          maxNetworks = wifi.max;
+          wifi.networks.forEach(addNetwork);
+          if (!wifi.networks.length) addNetwork('', '');
+          $('save').disabled = false;
+          const mqtt = await api('getconfig?item=mqtt');
+          const diag = await api('diag');
+          $('mqttServer').value = mqtt.server;
+          $('mqttPort').value = mqtt.port;
+          $('mqttTopic').value = mqtt.topic;
+          $('mqttClient').value = mqtt.clientid;
+          $('connected').textContent = diag.apmode ? 'Nicht verbunden' : diag.ssid;
+          $('ip').textContent = diag.apmode ? '192.168.4.30 (Access Point)' : diag.ip;
+          $('hostname').textContent = diag.hostname;
+          $('hostname').href = 'http://' + diag.hostname + '/';
+          $('rssi').textContent = diag.rssi + ' dBm';
+          $('mqtt').textContent = diag.mqtt ? 'Verbunden' : 'Nicht verbunden';
+          $('version').textContent = diag.version;
+          $('mac').textContent = diag.mac;
+        } catch {
+          setMessage('Netzwerkdaten konnten nicht geladen werden.', 'error');
+        }
+      });
+
+      $('mqttForm').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        $('saveMqtt').disabled = true;
+        const query = 'setconfig?var=MQTT&server=' + encodeURIComponent($('mqttServer').value) +
+          '&port=' + Number($('mqttPort').value) +
+          '&topic=' + encodeURIComponent($('mqttTopic').value) +
+          '&clientid=' + encodeURIComponent($('mqttClient').value);
+        try {
+          const result = await api(query);
+          if (result.Result !== 1) throw new Error();
+          setMessage('MQTT gespeichert.', 'ok', 'mqttMessage');
+        } catch {
+          setMessage('Nicht gespeichert. Bitte Server, Port und Topic prüfen.', 'error', 'mqttMessage');
+        }
+        $('saveMqtt').disabled = false;
+      });
+
+      $('wifi').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        $('save').disabled = true;
+        try {
+          const result = await api(networkQuery());
+          if (result.Result !== 1) throw new Error();
+          setMessage('Gespeichert. Die Waage startet neu und meldet sich im WLAN an.', 'ok');
+          api('reboot').catch(() => {});
+        } catch {
+          setMessage('Nicht gespeichert. Jeder Name darf nur einmal vorkommen. Erlaubt sind 32 Zeichen für den Namen und 63 für das Passwort.', 'error');
+          $('save').disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>

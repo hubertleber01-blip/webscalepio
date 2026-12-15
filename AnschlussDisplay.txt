@@ -1,0 +1,7 @@
+LCD I2C 	Pin	ESP8266 Pin	Anmerkung
+GND			GND				blau 	Masse
+VCC			VIN (5V)		grün 	Am besten an den 5V Pin (oder USB-Strom), nicht an den 3.3V Pin.
+SDA			GPIO 12	DT		gelb 	(D6 auf den meisten NodeMCU Boards)
+SCL			GPIO 13 SCK		orange  (D7 auf den meisten NodeMCU Boards)
+
+

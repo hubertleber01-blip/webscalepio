@@ -1,0 +1,58 @@
+# Release bei jedem Push auf main (Forgejo Actions, Runner im Host-Modus, Label „host“).
+#
+# Maßgeblich ist allein die Version in platformio.ini ([common] version, z. B. 5.0):
+# - neue Version  -> neues Release v<Version>
+# - gleiche Version -> Release v<Version> wird mit dem aktuellen Stand überschrieben
+#                      (Tag auf den neuen Commit, Dateien ersetzt)
+# Gebaut werden esp12e und esp12e-speicher; dazu die PDFs. Die Webseiten (data/) stecken in der Firmware.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  release:
+    runs-on: host
+    steps:
+      - name: Quellen holen
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          rm -rf src
+          git -c http.extraHeader="Authorization: token $TOKEN" clone --quiet \
+            "${{ github.server_url }}/${{ github.repository }}.git" src
+          cd src
+          git checkout --quiet "${{ github.sha }}"
+          git log -1 --format='%h %s'
+
+      - name: PlatformIO bereitstellen
+        run: |
+          set -eu
+          venv="$HOME/.cache/webscalepio-pio"
+          if [ ! -x "$venv/bin/pio" ]; then
+            python3 -m venv "$venv"
+            "$venv/bin/pip" install --quiet --upgrade pip platformio
+          fi
+          # esptool braucht intelhex in der PlatformIO-Umgebung
+          "$venv/bin/python" -c "import intelhex" 2>/dev/null || "$venv/bin/pip" install --quiet intelhex
+          "$venv/bin/pio" --version
+
+      - name: Bauen
+        run: |
+          set -eu
+          cd src
+          "$HOME/.cache/webscalepio-pio/bin/pio" run -e esp12e -e esp12e-speicher
+
+      - name: Release anlegen oder überschreiben
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          cd src
+          python3 scripts/forgejo_release.py \
+            --api "${{ github.server_url }}/api/v1" \
+            --repo "${{ github.repository }}" \
+            --sha "${{ github.sha }}"

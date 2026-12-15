@@ -1,0 +1,5 @@
++EXC 	Rot (Anregung + oder VCC)
+-EXC 	Schwarz (Erregungs- oder GND)
+-Signal Weiß (Verstärker +, Signal + oder Ausgang +)
++Signal	Grün (A-, S- oder O-)
+Schirm	Gelb (Abschirmung)

@@ -36,8 +36,9 @@ Alles liegt in [hardware/](hardware/), erstellt mit [EasyEDA](https://easyeda.co
 
 | Datei | Inhalt |
 |---|---|
-| [Waage.json](hardware/Waage.json) | Schaltplan |
-| [PCB_Waage.json](hardware/PCB_Waage.json) | Platine |
+| [Schaltplan (PDF)](hardware/Schematic_BoxElektronik-Waage-ESP8266-SMD_2026-12-15.pdf) | Schaltplan zum Ansehen |
+| [Waage.json](hardware/Waage.json) | Schaltplan für EasyEDA |
+| [PCB_Waage.json](hardware/PCB_Waage.json) | Platine für EasyEDA |
 | [Gerber (zip)](hardware/Gerber_BoxElektronik-Waage-ESP8266-SMD_PCB_Waage_2026-12-15.zip) | Fertigungsdaten |
 | [PCB_PCB_Waage_2025-03-27.pdf](hardware/PCB_PCB_Waage_2025-03-27.pdf) | Ansicht der Platine |
 
@@ -56,6 +57,9 @@ Alles liegt in [hardware/](hardware/), erstellt mit [EasyEDA](https://easyeda.co
 | 3 | Buchsenleiste 1x6, 2,54 mm | PROG, SCALECON, SCALECON1 |
 | 1 | Schraubklemme 2-polig, 5 mm | P2 (Versorgung 5 V) |
 | 1 | Anschluss 2-polig | VALVE |
+
+**Taster:** RESET liegt an GPIO 0 und löst keinen Neustart aus. Beim Einschalten gedrückt gehalten, startet er den
+ESP8266 im Programmiermodus, zum Aufspielen über PROG.
 
 **Ventil:** Der Anschluss VALVE ist nur ein Signalausgang: 5 V über 2,2 kΩ, vom Transistor nach GND geschaltet.
 Ein Ventil braucht dahinter ein Relaismodul oder eine Treiberstufe mit eigener Versorgung. Das Signal ist

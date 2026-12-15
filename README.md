@@ -2,6 +2,11 @@
 
 WLAN-Waage mit ESP8266 (ESP-12E) und HX711: Weboberfläche, LCD, MQTT und HTTP-API.
 
+> **English:** WebScale is firmware for a WiFi scale based on an ESP8266 (ESP-12E) and an HX711 load cell amplifier.
+> It weighs, counts parts, calculates the remaining length of fabric on a roll and doses through a valve.
+> It has a web interface, a 20x4 LCD, MQTT and an HTTP/JSON API, and is built with PlatformIO.
+> The user interface and documentation are in German.
+
 ![Weboberfläche im Modus Zählen](docs/images/waage-zaehlen.png)
 
 ## Funktionen

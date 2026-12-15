@@ -40,7 +40,7 @@ Alles liegt in [hardware/](hardware/), erstellt mit [EasyEDA](https://easyeda.co
 | [Waage.json](hardware/Waage.json) | Schaltplan für EasyEDA |
 | [PCB_Waage.json](hardware/PCB_Waage.json) | Platine für EasyEDA |
 | [Gerber (zip)](hardware/Gerber_BoxElektronik-Waage-ESP8266-SMD_PCB_Waage_2026-12-15.zip) | Fertigungsdaten |
-| [PCB_PCB_Waage_2025-03-27.pdf](hardware/PCB_PCB_Waage_2025-03-27.pdf) | Ansicht der Platine |
+| [PCB_PCB_Waage_2026-12-15.pdf](hardware/PCB_PCB_Waage_2026-12-15.pdf) | Ansicht der Platine |
 
 | Anzahl | Bauteil | Bezeichnung |
 |---|---|---|
@@ -52,13 +52,13 @@ Alles liegt in [hardware/](hardware/), erstellt mit [EasyEDA](https://easyeda.co
 | 4 | Widerstand 1/4 W: 470 Ω, 1 kΩ, 2,2 kΩ, 10 kΩ | R3_470, R1_1K, R3_2K2, R2_10K |
 | 1 | Transistor 2N3904 (TO-92) | T1 |
 | 1 | LED 5 mm | LED-D7 |
-| 1 | Taster | RESET |
+| 1 | Taster | FLASH |
 | 2 | Stiftleiste 1x4, 2,54 mm | H1 (HX711), H2 (LCD) |
 | 3 | Buchsenleiste 1x6, 2,54 mm | PROG, SCALECON, SCALECON1 |
 | 1 | Schraubklemme 2-polig, 5 mm | P2 (Versorgung 5 V) |
 | 1 | Anschluss 2-polig | VALVE |
 
-**Taster:** RESET liegt an GPIO 0 und löst keinen Neustart aus. Beim Einschalten gedrückt gehalten, startet er den
+**Taster:** FLASH (auf älteren Platinen mit RESET beschriftet) liegt an GPIO 0 und löst keinen Neustart aus. Beim Einschalten gedrückt gehalten, startet er den
 ESP8266 im Programmiermodus, zum Aufspielen über PROG.
 
 **Ventil:** Der Anschluss VALVE ist nur ein Signalausgang: 5 V über 2,2 kΩ, vom Transistor nach GND geschaltet.
